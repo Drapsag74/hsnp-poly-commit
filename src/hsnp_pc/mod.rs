@@ -950,7 +950,7 @@ pub(crate) fn fiat_shamir_hashfn<E: PairingEngine, P: UVPolynomial<E::Fr>>(
 #[cfg(test)]
 mod tests {
     #![allow(non_camel_case_types)]
-    use crate::kzg10::*;
+    use super::*;
     use crate::*;
 
     use ark_bls12_377::Bls12_377;
@@ -958,42 +958,11 @@ mod tests {
     use ark_bls12_381::Fr;
     use ark_ec::PairingEngine;
     use ark_poly::univariate::DensePolynomial as DensePoly;
-    use ark_std::test_rng;
+    use ark_std::{ops::Div, test_rng, UniformRand, Zero};
 
     type UniPoly_381 = DensePoly<<Bls12_381 as PairingEngine>::Fr>;
     type UniPoly_377 = DensePoly<<Bls12_377 as PairingEngine>::Fr>;
-    type KZG_Bls12_381 = HSNP_PC<Bls12_381, UniPoly_381>;
-
-    impl<E: PairingEngine, P: UVPolynomial<E::Fr>> HSNP_PC<E, P> {
-        /// Specializes the public parameters for a given maximum degree `d` for polynomials
-        /// `d` should be less that `pp.max_degree()`.
-        pub(crate) fn trim(
-            pp: &UniversalParams<E>,
-            mut supported_degree: usize,
-        ) -> Result<(Powers<E>, VerifierKey<E>), Error> {
-            if supported_degree == 1 {
-                supported_degree += 1;
-            }
-            let powers_of_g = pp.powers_of_g[..=supported_degree].to_vec();
-            let powers_of_gamma_g = (0..=supported_degree)
-                .map(|i| pp.powers_of_gamma_g[&i])
-                .collect();
-
-            let powers = Powers {
-                powers_of_g: ark_std::borrow::Cow::Owned(powers_of_g),
-                powers_of_gamma_g: ark_std::borrow::Cow::Owned(powers_of_gamma_g),
-            };
-            let vk = VerifierKey {
-                g: pp.powers_of_g[0],
-                gamma_g: pp.powers_of_gamma_g[&0],
-                h: pp.h,
-                beta_h: pp.beta_h,
-                prepared_h: pp.prepared_h.clone(),
-                prepared_beta_h: pp.prepared_beta_h.clone(),
-            };
-            Ok((powers, vk))
-        }
-    }
+    type KZG_Bls12_381 = HsnpPc<Bls12_381, UniPoly_381>;
 
     #[test]
     fn add_commitments_test() {
@@ -1011,11 +980,11 @@ mod tests {
 
         let degree = 4;
         let pp = KZG_Bls12_381::setup(degree, false, rng).unwrap();
-        let (powers, _) = KZG_Bls12_381::trim(&pp, degree).unwrap();
+        let (powers, _) = KZG_Bls12_381::trim(&pp, degree, 0).unwrap();
 
         let hiding_bound = None;
-        let (comm, _) = HSNP_PC::commit(&powers, &p, hiding_bound, Some(rng)).unwrap();
-        let (f_comm, _) = HSNP_PC::commit(&powers, &f_p, hiding_bound, Some(rng)).unwrap();
+        let (comm, _) = KZG_Bls12_381::commit(&powers, &p, hiding_bound, Some(rng)).unwrap();
+        let (f_comm, _) = KZG_Bls12_381::commit(&powers, &f_p, hiding_bound, Some(rng)).unwrap();
         let mut f_comm_2 = Commitment::empty();
         f_comm_2 += (f, &comm);
 
@@ -1034,16 +1003,16 @@ mod tests {
             while degree <= 1 {
                 degree = usize::rand(rng) % 20;
             }
-            let pp = HSNP_PC::<E, P>::setup(degree, false, rng)?;
-            let (ck, vk) = HSNP_PC::<E, P>::trim(&pp, degree)?;
+            let pp = HsnpPc::<E, P>::setup(degree, false, rng)?;
+            let (ck, vk) = HsnpPc::<E, P>::trim(&pp, degree, 1)?;
             let p = P::rand(degree, rng);
             let hiding_bound = Some(1);
-            let (comm, rand) = HSNP_PC::<E, P>::commit(&ck, &p, hiding_bound, Some(rng))?;
+            let (comm, rand) = HsnpPc::<E, P>::commit(&ck, &p, hiding_bound, Some(rng))?;
             let point = E::Fr::rand(rng);
             let value = p.evaluate(&point);
-            let proof = HSNP_PC::<E, P>::open(&ck, &p, point, &rand)?;
+            let proof = HsnpPc::<E, P>::open(&ck, &p, point, &rand)?;
             assert!(
-                HSNP_PC::<E, P>::check(&vk, &comm, point, value, &proof)?,
+                HsnpPc::<E, P>::check(&vk, &comm, point, value, &proof)?,
                 "proof was incorrect for max_degree = {}, polynomial_degree = {}, hiding_bound = {:?}",
                 degree,
                 p.degree(),
@@ -1062,16 +1031,16 @@ mod tests {
         let rng = &mut test_rng();
         for _ in 0..100 {
             let degree = 50;
-            let pp = HSNP_PC::<E, P>::setup(degree, false, rng)?;
-            let (ck, vk) = HSNP_PC::<E, P>::trim(&pp, 2)?;
+            let pp = HsnpPc::<E, P>::setup(degree, false, rng)?;
+            let (ck, vk) = HsnpPc::<E, P>::trim(&pp, 2, 1)?;
             let p = P::rand(1, rng);
             let hiding_bound = Some(1);
-            let (comm, rand) = HSNP_PC::<E, P>::commit(&ck, &p, hiding_bound, Some(rng))?;
+            let (comm, rand) = HsnpPc::<E, P>::commit(&ck, &p, hiding_bound, Some(rng))?;
             let point = E::Fr::rand(rng);
             let value = p.evaluate(&point);
-            let proof = HSNP_PC::<E, P>::open(&ck, &p, point, &rand)?;
+            let proof = HsnpPc::<E, P>::open(&ck, &p, point, &rand)?;
             assert!(
-                HSNP_PC::<E, P>::check(&vk, &comm, point, value, &proof)?,
+                HsnpPc::<E, P>::check(&vk, &comm, point, value, &proof)?,
                 "proof was incorrect for max_degree = {}, polynomial_degree = {}, hiding_bound = {:?}",
                 degree,
                 p.degree(),
@@ -1093,8 +1062,8 @@ mod tests {
             while degree <= 1 {
                 degree = usize::rand(rng) % 20;
             }
-            let pp = HSNP_PC::<E, P>::setup(degree, false, rng)?;
-            let (ck, vk) = HSNP_PC::<E, P>::trim(&pp, degree)?;
+            let pp = HsnpPc::<E, P>::setup(degree, false, rng)?;
+            let (ck, vk) = HsnpPc::<E, P>::trim(&pp, degree, 1)?;
             let mut comms = Vec::new();
             let mut values = Vec::new();
             let mut points = Vec::new();
@@ -1102,18 +1071,18 @@ mod tests {
             for _ in 0..10 {
                 let p = P::rand(degree, rng);
                 let hiding_bound = Some(1);
-                let (comm, rand) = HSNP_PC::<E, P>::commit(&ck, &p, hiding_bound, Some(rng))?;
+                let (comm, rand) = HsnpPc::<E, P>::commit(&ck, &p, hiding_bound, Some(rng))?;
                 let point = E::Fr::rand(rng);
                 let value = p.evaluate(&point);
-                let proof = HSNP_PC::<E, P>::open(&ck, &p, point, &rand)?;
+                let proof = HsnpPc::<E, P>::open(&ck, &p, point, &rand)?;
 
-                assert!(HSNP_PC::<E, P>::check(&vk, &comm, point, value, &proof)?);
+                assert!(HsnpPc::<E, P>::check(&vk, &comm, point, value, &proof)?);
                 comms.push(comm);
                 values.push(value);
                 points.push(point);
                 proofs.push(proof);
             }
-            assert!(HSNP_PC::<E, P>::batch_check(
+            assert!(HsnpPc::<E, P>::batch_check(
                 &vk, &comms, &points, &values, &proofs, rng
             )?);
         }
@@ -1145,7 +1114,7 @@ mod tests {
 
         let max_degree = 123;
         let pp = KZG_Bls12_381::setup(max_degree, false, rng).unwrap();
-        let (powers, _) = KZG_Bls12_381::trim(&pp, max_degree).unwrap();
+        let (powers, _) = KZG_Bls12_381::trim(&pp, max_degree, 0).unwrap();
 
         let p = DensePoly::<Fr>::rand(max_degree + 1, rng);
         assert!(p.degree() > max_degree);

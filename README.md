@@ -3,7 +3,7 @@
 This is a fork of [arkworks poly-commit library](https://github.com/arkworks-rs/poly-commit) that includes another polynomial commitment scheme `hsnp_pc` that is an extension of KZG10 with additional building blocks:
 
 - the generation of a Lagrange-basis commitment key and an algorithm that uses it for committing in linear time to polynomials given in evaluation form.
-- the generation of a `CPsvec` specialized SRS (see [FT22])
+- the generation of a `CPsvec` specialized SRS (see [FT22, ACF25])
 - the prover and verification algorithms of `CPev`, a CP-SNARK for committed polynomial evaluations defined in [FT22]
 - the prover and verification algorithms of Schnorr's ZK proof of knowledge for Pedersen commitments to scalars.
 
@@ -22,7 +22,7 @@ Unless you explicitly state otherwise, any contribution that you submit to this 
 ## Reference paper
 
 [FT22] Dario Fiore, Ida Tucker. Efficient Zero-Knowledge Proofs on Signed Data with Applications to Verifiable Computation on Data Streams. ACM CCS, 2022. https://eprint.iacr.org/2022/1393
-
+[ACF25] Gaspard Anthoine, Daniele Cozzo, and Dario Fiore. Verification-efficient Homomorphic Signatures for Verifiable Computation over Data Streams. Financial Cryptography and Data Security 2025 (FC 2025). https://eprint.iacr.org/2025/110
 ## Acknowledgements
 This work has received funding by: the European Research Council (ERC) under the European Union’s Horizon 2020 research and innovation program under project PICOCRYPT (grant agreement No. 101001283); a research grant from the Tezos foundation and Nomadic Labs.
 
